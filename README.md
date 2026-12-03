@@ -49,26 +49,26 @@ Run `snip` from any terminal to open the interactive TUI.
 
 ### CLI commands
 
-| Command | Description |
-|---|---|
-| `snip` | Launch the interactive TUI |
-| `snip list` | Print all saved snippets |
-| `snip list --tag <TAG>` | Print only snippets with the given tag |
-| `snip edit` | Open `snippets.toml` in `%EDITOR%` (falls back to `notepad.exe`) |
-| `snip path` | Print the path to `snippets.toml` |
-| `snip help` | Show a short help message |
+| Command                 | Description                                                      |
+| ----------------------- | ---------------------------------------------------------------- |
+| `snip`                  | Launch the interactive TUI                                       |
+| `snip list`             | Print all saved snippets                                         |
+| `snip list --tag <TAG>` | Print only snippets with the given tag                           |
+| `snip edit`             | Open `snippets.toml` in `%EDITOR%` (falls back to `notepad.exe`) |
+| `snip path`             | Print the path to `snippets.toml`                                |
+| `snip help`             | Show a short help message                                        |
 
 ### TUI keybindings
 
-| Key | Action |
-|---|---|
-| *Type anything* | Filter snippets |
-| `↑` / `↓` or `Ctrl+P` / `Ctrl+N` | Move the selection (wraps around) |
-| `Enter` | Copy the selected command to the clipboard and exit |
-| `Ctrl+X` | Run the selected command in PowerShell and exit |
-| `Ctrl+A` | Open the "Add Snippet" form |
-| `Ctrl+D` | Delete the selected snippet (**immediate, no confirmation**) |
-| `Esc` / `Ctrl+C` | Quit without doing anything |
+| Key                              | Action                                                       |
+| -------------------------------- | ------------------------------------------------------------ |
+| _Type anything_                  | Filter snippets                                              |
+| `↑` / `↓` or `Ctrl+P` / `Ctrl+N` | Move the selection (wraps around)                            |
+| `Enter`                          | Copy the selected command to the clipboard and exit          |
+| `Ctrl+X`                         | Run the selected command in PowerShell and exit              |
+| `Ctrl+A`                         | Open the "Add Snippet" form                                  |
+| `Ctrl+D`                         | Delete the selected snippet (**immediate, no confirmation**) |
+| `Esc` / `Ctrl+C`                 | Quit without doing anything                                  |
 
 ### Placeholders
 
@@ -151,4 +151,4 @@ src/
 - [ ] Panic hook to always restore the terminal
 - [ ] Input validation (no empty titles, commands, or variable values)
 - [ ] True fuzzy search
-- [ ] Cross-platform command execution``
+- [ ] Cross-platform command execution
