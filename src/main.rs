@@ -6,7 +6,11 @@ use anyhow::Result;
 use arboard::Clipboard;
 use clap::{Parser, Subcommand};
 use crossterm::{
-    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
+    event::{
+        self, Event,
+        KeyCode::{self, Modifier},
+        KeyEventKind, KeyModifiers,
+    },
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
@@ -129,6 +133,11 @@ fn event_loop(
                 continue;
             }
 
+            // True for CTRL<key>, but not AltGr (Windows reports AltGr as Ctrl+Alt)
+            // note: AltGr still need to able to use (@ or  €) to be typed
+            let ctrl = key.modifiers.contains(KeyModifiers::CONTROL)
+                && !key.modifiers.contains(KeyModifiers::ALT);
+
             match &mut app.mode {
                 AppMode::Normal => match (key.modifiers, key.code) {
                     (_, KeyCode::Esc) | (KeyModifiers::CONTROL, KeyCode::Char('c')) => {
@@ -198,12 +207,14 @@ fn event_loop(
                     execute_after,
                 } => match key.code {
                     KeyCode::Esc => app.mode = AppMode::Normal,
+                    KeyCode::Char('c') if ctrl => app.mode = AppMode::Normal,
                     KeyCode::Backspace => {
                         values[*current_idx].pop();
                     }
-                    KeyCode::Char(c) => {
+                    KeyCode::Char(c) if !ctrl => {
                         values[*current_idx].push(c);
                     }
+
                     KeyCode::Enter => {
                         if *current_idx + 1 < vars.len() {
                             *current_idx += 1;
@@ -223,13 +234,22 @@ fn event_loop(
                 },
 
                 AppMode::Adding { step, inputs } => match key.code {
+                    // KeyCode::Esc => app.mode = AppMode::Normal,
+                    // KeyCode::Backspace => {
+                    //     inputs[*step].pop();
+                    // }
+                    // KeyCode::Char(c) => {
+                    //     inputs[*step].push(c);
+                    // }
                     KeyCode::Esc => app.mode = AppMode::Normal,
+                    KeyCode::Char('c') if ctrl => app.mode = AppMode::Normal,
                     KeyCode::Backspace => {
                         inputs[*step].pop();
                     }
-                    KeyCode::Char(c) => {
+                    KeyCode::Char(c) if !ctrl => {
                         inputs[*step].push(c);
                     }
+
                     KeyCode::Enter => {
                         if *step < 3 {
                             *step += 1;
