@@ -58,7 +58,8 @@ Run `snip` from any terminal to open the interactive TUI.
 | `snip list --tag <TAG>` | Print only snippets with the given tag                           |
 | `snip edit`             | Open `snippets.toml` in `%EDITOR%` (falls back to `notepad.exe`) |
 | `snip path`             | Print the path to `snippets.toml`                                |
-| `snip help`             | Show a short help message                                        |
+| `snip --help`           | Show help (also `snip help <command>`)                           |
+| `snip --version`        | Print the version                                                |
 
 ### TUI keybindings
 
@@ -69,12 +70,12 @@ Run `snip` from any terminal to open the interactive TUI.
 | `Enter`                          | Copy the selected command to the clipboard and exit          |
 | `Ctrl+X`                         | Run the selected command in PowerShell and exit              |
 | `Ctrl+A`                         | Open the "Add Snippet" form                                  |
-| `Ctrl+D`                         | Delete the selected snippet (**immediate, no confirmation**) |
-| `Esc` / `Ctrl+C`                 | Quit without doing anything                                  |
+| `Ctrl+D`                         | Delete the selected snippet (asks `[y/n]` first)             |
+| `Esc` / `Ctrl+C`                 | Quit without doing anything (close the popup if one is open) |
 
 ### Placeholders
 
-If a command contains `{{variables}}`, a popup asks for each value in order. Press `Enter` to confirm each one; the last `Enter` copies or runs the resolved command. `Esc` cancels.
+If a command contains `{{variables}}`, a popup asks for each value in order. Press `Enter` to confirm each one; the last `Enter` copies or runs the resolved command. `Esc` cancels. Values can't be empty.
 
 ```text
 taskkill /PID {{pid}} /F      ->  prompts for "pid"
@@ -82,7 +83,7 @@ taskkill /PID {{pid}} /F      ->  prompts for "pid"
 
 ### Adding a snippet
 
-Press `Ctrl+A`, then fill in the four fields (title, command, description, tags). `Enter` moves to the next field, and `Enter` on the last field saves. Tags are comma-separated. `Esc` cancels.
+Press `Ctrl+A`, then fill in the four fields (title, command, description, tags). `Enter` moves to the next field, and `Enter` on the last field saves. Tags are comma-separated. `Esc` cancels. Title and command are required; an error appears at the bottom if you leave them empty
 
 ---
 
@@ -125,6 +126,11 @@ On first launch these are created for you:
 cargo run                      # run the TUI from source
 cargo run -- list --tag git    # pass CLI args after --
 cargo check                    # check for compile errors without building
+
+# CI checks
+cargo test                     # run the unit tests
+cargo fmt --all                # format code (CI runs `cargo fmt --all --check`)
+cargo clippy --all-targets -- -D warnings  # lint and treat warnings as errors
 ```
 
 ### Project structure
@@ -143,14 +149,17 @@ src/
 
 - Command execution is hardcoded to PowerShell, so `Ctrl+X` is Windows-focused for now.
 - Search is case-insensitive substring matching, not true fuzzy matching.
-- `Ctrl+D` deletes immediately and saves to disk. There is no undo.
 - `snip edit` does not support an `EDITOR` value that includes arguments (e.g. `code --wait`).
 
 ## Roadmap
 
-- [ ] `[y/N]` confirmation before deleting a snippet
+- [x] `[y/N]` confirmation before deleting a snippet
 - [ ] `snip add` interactive CLI command
-- [ ] Panic hook to always restore the terminal
-- [ ] Input validation (no empty titles, commands, or variable values)
+- [x] Panic hook to always restore the terminal
+- [x] Input validation (no empty titles, commands, or variable values)
 - [ ] True fuzzy search
 - [ ] Cross-platform command execution
+
+## License
+
+[MIT](LICENSE)
