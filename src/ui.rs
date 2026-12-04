@@ -124,6 +124,33 @@ pub fn draw(frame: &mut Frame, app: &App) {
             frame.render_widget(popup, area);
         }
         AppMode::Normal => {}
+
+        AppMode::ConfirmDelete { idx } => {
+            let area = centered_rect(50, 30, frame.area());
+            frame.render_widget(Clear, area);
+
+            let content = vec![
+                Line::from("Delete this snippet?"),
+                Line::from(""),
+                Line::from(Span::styled(
+                    app.all_snippets[*idx].title.as_str(),
+                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                )),
+                Line::from(""),
+                Line::from(Span::styled(
+                    "[y] Yes   [N] No (any other key cancels)",
+                    Style::default().fg(Color::DarkGray),
+                )),
+            ];
+
+            let popup = Paragraph::new(content).wrap(Wrap { trim: false }).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .border_style(Style::default().fg(Color::Red))
+                    .title(" Confirm Delete "),
+            );
+            frame.render_widget(popup, area);
+        }
     }
 }
 

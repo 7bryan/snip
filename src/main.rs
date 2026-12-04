@@ -183,9 +183,7 @@ fn event_loop(
                     // Delete Selected Snippet (Ctrl+D)
                     (KeyModifiers::CONTROL, KeyCode::Char('d')) => {
                         if let Some(&real_idx) = app.filtered_indices.get(app.selected) {
-                            app.all_snippets.remove(real_idx);
-                            storage::save_snippets(&app.all_snippets)?;
-                            app.update_filter();
+                            app.mode = AppMode::ConfirmDelete { idx: real_idx };
                         }
                     }
 
@@ -199,6 +197,18 @@ fn event_loop(
                         app.update_filter();
                     }
                     _ => {}
+                },
+
+                AppMode::ConfirmDelete { idx } => match key.code {
+                    KeyCode::Char('y') | KeyCode::Char('Y') => {
+                        let idx = *idx;
+                        app.all_snippets.remove(idx);
+                        storage::save_snippets(&app.all_snippets)?;
+                        app.mode = AppMode::Normal;
+                        app.update_filter();
+                    }
+                    // Anything else (n, Esc, Enter, Ctrl+C...) cancels
+                    _ => app.mode = AppMode::Normal,
                 },
 
                 AppMode::PromptingVars {
