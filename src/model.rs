@@ -28,6 +28,9 @@ pub enum AppMode {
         step: usize,
         inputs: [String; 4],
     },
+    ConfirmDelete {
+        idx: usize, // index into all_snippets (real index, not filtered index)
+    },
 }
 
 pub struct App {
