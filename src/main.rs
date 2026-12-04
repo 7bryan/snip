@@ -19,7 +19,7 @@ use ratatui::{Terminal, backend::CrosstermBackend};
 use std::{io, process::Command};
 
 #[derive(Parser)]
-#[command(name = "snip", about = "Fast terminal snippet launcher")]
+#[command(name = "snip", version, about = "Fast terminal snippet launcher")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
