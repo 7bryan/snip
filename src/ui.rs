@@ -37,8 +37,12 @@ pub fn draw(frame: &mut Frame, app: &App) {
     draw_preview_pane(frame, app, main_panes[1]);
 
     // 4. Bottom Footer
-    let footer_text = " [Enter] Copy  [Ctrl+X] Run  [Ctrl+A] New  [Ctrl+D] Delete  [Esc] Quit";
-    let footer = Paragraph::new(footer_text).style(Style::default().fg(Color::DarkGray));
+    let footer = if let Some(msg) = &app.status_message {
+        Paragraph::new(format!(" ! {}", msg)).style(Style::default().fg(Color::Red))
+    } else {
+        Paragraph::new(" [Enter] Copy  [Ctrl+X] Run  [Ctrl+A] New  [Ctrl+D] Delete  [Esc] Quit")
+            .style(Style::default().fg(Color::DarkGray))
+    };
     frame.render_widget(footer, chunks[2]);
 
     // 5. Render Popup Modal if in PromptingVars or Adding mode
