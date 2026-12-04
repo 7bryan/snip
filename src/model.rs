@@ -117,9 +117,9 @@ impl App {
         vars
     }
 
-    pub fn resolve_command(command: &str, cars: &[String], values: &[String]) -> String {
+    pub fn resolve_command(command: &str, vars: &[String], values: &[String]) -> String {
         let mut resolved = command.to_string();
-        for (var, val) in cars.iter().zip(values.iter()) {
+        for (var, val) in vars.iter().zip(values.iter()) {
             let token = format!("{{{{{}}}}}", var);
             resolved = resolved.replace(&token, val);
         }
