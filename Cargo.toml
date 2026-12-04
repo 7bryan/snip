@@ -2,6 +2,13 @@
 name = "snip"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.85"
+description = "Fast terminal snippet manager and comman launcher with {{placeholder}}"
+license = "MIT"
+repository = "https://github.com/7bryan/snip"
+readme = "README.md"
+keywords = ["cli", "tui", "snippets", "terminal", "productivity"]
+categories = ["command-line-utilities"]
 
 [dependencies]
 anyhow = "1.0.104"
