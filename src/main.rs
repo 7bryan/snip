@@ -5,6 +5,7 @@ mod ui;
 use anyhow::Result;
 use arboard::Clipboard;
 use clap::{Parser, Subcommand};
+#[allow(unused_imports)]
 use crossterm::{
     event::{
         self, Event,
