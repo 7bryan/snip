@@ -132,6 +132,7 @@ fn event_loop(
             if key.kind != KeyEventKind::Press {
                 continue;
             }
+            app.status_message = None;
 
             // True for CTRL<key>, but not AltGr (Windows reports AltGr as Ctrl+Alt)
             // note: AltGr still need to able to use (@ or  €) to be typed
@@ -215,8 +216,26 @@ fn event_loop(
                         values[*current_idx].push(c);
                     }
 
+                    // KeyCode::Enter => {
+                    //     if *current_idx + 1 < vars.len() {
+                    //         *current_idx += 1;
+                    //     } else {
+                    //         let real_idx = app.filtered_indices[app.selected];
+                    //         let command = &app.all_snippets[real_idx].command;
+                    //         let resolved = App::resolve_command(command, vars, values);
+                    //         let exec = *execute_after;
+                    //         return Ok(if exec {
+                    //             ExitAction::Execute(resolved)
+                    //         } else {
+                    //             ExitAction::Copy(resolved)
+                    //         });
+                    //     }
+                    // }
                     KeyCode::Enter => {
-                        if *current_idx + 1 < vars.len() {
+                        if values[*current_idx].trim().is_empty() {
+                            app.status_message =
+                                Some(format!("'{}' cannot be empty", vars[*current_idx]))
+                        } else if *current_idx + 1 < vars.len() {
                             *current_idx += 1;
                         } else {
                             let real_idx = app.filtered_indices[app.selected];
@@ -250,18 +269,42 @@ fn event_loop(
                         inputs[*step].push(c);
                     }
 
+                    // KeyCode::Enter => {
+                    //     if *step < 3 {
+                    //         *step += 1;
+                    //     } else {
+                    //         let tags = inputs[3]
+                    //             .split(',')
+                    //             .map(|t| t.trim().to_string())
+                    //             .filter(|t| !t.is_empty())
+                    //             .collect();
+                    //         app.all_snippets.push(Snippet {
+                    //             title: inputs[0].clone(),
+                    //             command: inputs[1].clone(),
+                    //             description: inputs[2].clone(),
+                    //             tags,
+                    //         });
+                    //         storage::save_snippets(&app.all_snippets)?;
+                    //         app.update_filter();
+                    //         app.mode = AppMode::Normal;
+                    //     }
+                    // }
                     KeyCode::Enter => {
-                        if *step < 3 {
+                        if *step == 0 && inputs[0].trim().is_empty() {
+                            app.status_message = Some("Title cannot be empty".into());
+                        } else if *step == 1 && inputs[1].trim().is_empty() {
+                            app.status_message = Some("Command can't be empty".into());
+                        } else if *step < 3 {
                             *step += 1;
                         } else {
                             let tags = inputs[3]
-                                .split(',')
+                                .split('.')
                                 .map(|t| t.trim().to_string())
                                 .filter(|t| !t.is_empty())
                                 .collect();
                             app.all_snippets.push(Snippet {
-                                title: inputs[0].clone(),
-                                command: inputs[1].clone(),
+                                title: inputs[0].trim().to_string(),
+                                command: inputs[1].trim().to_string(),
                                 description: inputs[2].clone(),
                                 tags,
                             });
