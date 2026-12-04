@@ -109,7 +109,7 @@ impl App {
                 if !name.is_empty() && !vars.contains(&name) {
                     vars.push(name);
                 }
-                rest = &rest[start + 2..];
+                rest = &after_open[end + 2..];
             } else {
                 break;
             }
