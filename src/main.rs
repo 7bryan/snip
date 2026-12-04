@@ -89,6 +89,13 @@ fn run_tui() -> Result<()> {
     let snippets = storage::load_snippets()?;
     let mut app = App::new(snippets);
 
+    let original_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = disable_raw_mode();
+        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+        original_hook(info);
+    }));
+
     enable_raw_mode()?;
     execute!(io::stdout(), EnterAlternateScreen)?;
     let _guard = TerminalGuard;
