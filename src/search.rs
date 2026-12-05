@@ -1,12 +1,14 @@
-#![allow(dead_code)]
+//! Fuzzy search over snippets, powered by nucleo-matcher.
+
 use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use crate::model::Snippet;
 
+/// Owns the reusable matcher state. Create one and keep it for the whole session.
 pub struct Searcher {
     matcher: Matcher,
-    buf: Vec<char>,
+    buf: Vec<char>, // scratch space for converting &str -> Utf32Str
 }
 
 impl Searcher {
@@ -17,7 +19,7 @@ impl Searcher {
         }
     }
 
-    // turn the user query into a pattern
+    /// Turn the query into patterbn
     pub fn pattern(query: &str) -> Pattern {
         Pattern::new(
             query,
@@ -27,36 +29,43 @@ impl Searcher {
         )
     }
 
+    /// `None` = no match. `Some(score)` = match, higher is better.
+    ///
+    /// Every word of the query must match at least one field (title, tags or
+    /// command). Each word is matched against ONE field at a time, so letters
+    /// can't be scattered across fields. A word's score is its best weighted
+    /// field score: title hits count more than tag hits, which count more than
+    /// command hits.
     pub fn score(&mut self, pattern: &Pattern, snippet: &Snippet) -> Option<u32> {
         if pattern.atoms.is_empty() {
             return Some(0);
         }
 
-        let haystack = build_haystack(snippet);
-        let combined = pattern.score(Utf32Str::new(&haystack, &mut self.buf), &mut self.matcher)?;
+        let tags = snippet.tags.join(" ");
+        let fields: [(&str, u32); 3] = [
+            (snippet.title.as_str(), 3),
+            (tags.as_str(), 2),
+            (snippet.command.as_str(), 1),
+        ];
 
-        let title = pattern
-            .score(
-                Utf32Str::new(&snippet.title, &mut self.buf),
-                &mut self.matcher,
-            )
-            .unwrap_or(0);
-
-        Some(combined + title)
+        let mut total = 0;
+        for atom in &pattern.atoms {
+            let mut best: Option<u32> = None;
+            for &(text, weight) in &fields {
+                let haystack = Utf32Str::new(text, &mut self.buf);
+                if let Some(s) = atom.score(haystack, &mut self.matcher) {
+                    let weighted = u32::from(s) * weight;
+                    best = Some(best.map_or(weighted, |b| b.max(weighted)));
+                }
+            }
+            total += best?; // a word that matches no field rejects the whole snippet
+        }
+        Some(total)
     }
 }
 
-pub fn build_haystack(snippet: &Snippet) -> String {
-    format!(
-        "{} {} {}",
-        snippet.title,
-        snippet.tags.join(" "),
-        snippet.command
-    )
-}
-
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     fn snippet(title: &str, command: &str, tags: &[&str]) -> Snippet {
@@ -105,7 +114,7 @@ mod test {
 
     #[test]
     fn words_can_match_across_fields() {
-        // "prune" is in the title, "docker" only in the tags
+        // "prune" is in the title, "docker" only in the tags for this test
         let s = snippet("Prune everything", "echo hi", &["docker"]);
         assert!(score("docker prune", &s).is_some());
     }
@@ -117,5 +126,25 @@ mod test {
         let a = score("docker", &in_title).unwrap();
         let b = score("docker", &in_command).unwrap();
         assert!(a > b, "title score {a} should beat command score {b}");
+    }
+
+    #[test]
+    fn letters_do_not_scatter_across_fields() {
+        let s = snippet(
+            "Find process using a port (Windows)",
+            "netstat -ano | findstr :{{port}}",
+            &["windows", "network"],
+        );
+        assert_eq!(score("dkr", &s), None);
+    }
+
+    #[test]
+    fn words_must_each_match_a_single_field() {
+        let s = snippet(
+            "Find process using a port (Windows)",
+            "netstat -ano | findstr :{{port}}",
+            &["windows", "network"],
+        );
+        assert_eq!(score("prune docker", &s), None);
     }
 }
