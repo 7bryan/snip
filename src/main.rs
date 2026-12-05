@@ -6,17 +6,12 @@ mod ui;
 use anyhow::Result;
 use arboard::Clipboard;
 use clap::{Parser, Subcommand};
-#[allow(unused_imports)]
 use crossterm::{
-    event::{
-        self, Event,
-        KeyCode::{self, Modifier},
-        KeyEventKind, KeyModifiers,
-    },
+    event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
-use model::{App, AppMode, Snippet};
+use model::{App, AppMode, Snippet, parse_tags};
 use ratatui::{Terminal, backend::CrosstermBackend};
 use std::{io, process::Command};
 
@@ -199,11 +194,11 @@ fn event_loop(
                     // Search typing
                     (_, KeyCode::Backspace) => {
                         app.search_query.pop();
-                        app.update_filter();
+                        app.refresh_search();
                     }
                     (KeyModifiers::NONE | KeyModifiers::SHIFT, KeyCode::Char(c)) => {
                         app.search_query.push(c);
-                        app.update_filter();
+                        app.refresh_search();
                     }
                     _ => {}
                 },
@@ -235,21 +230,6 @@ fn event_loop(
                         values[*current_idx].push(c);
                     }
 
-                    // KeyCode::Enter => {
-                    //     if *current_idx + 1 < vars.len() {
-                    //         *current_idx += 1;
-                    //     } else {
-                    //         let real_idx = app.filtered_indices[app.selected];
-                    //         let command = &app.all_snippets[real_idx].command;
-                    //         let resolved = App::resolve_command(command, vars, values);
-                    //         let exec = *execute_after;
-                    //         return Ok(if exec {
-                    //             ExitAction::Execute(resolved)
-                    //         } else {
-                    //             ExitAction::Copy(resolved)
-                    //         });
-                    //     }
-                    // }
                     KeyCode::Enter => {
                         if values[*current_idx].trim().is_empty() {
                             app.status_message =
@@ -272,14 +252,6 @@ fn event_loop(
                 },
 
                 AppMode::Adding { step, inputs } => match key.code {
-                    // KeyCode::Esc => app.mode = AppMode::Normal,
-                    // KeyCode::Backspace => {
-                    //     inputs[*step].pop();
-                    // }
-                    // KeyCode::Char(c) => {
-                    //     inputs[*step].push(c);
-                    // }
-                    KeyCode::Esc => app.mode = AppMode::Normal,
                     KeyCode::Char('c') if ctrl => app.mode = AppMode::Normal,
                     KeyCode::Backspace => {
                         inputs[*step].pop();
@@ -288,44 +260,19 @@ fn event_loop(
                         inputs[*step].push(c);
                     }
 
-                    // KeyCode::Enter => {
-                    //     if *step < 3 {
-                    //         *step += 1;
-                    //     } else {
-                    //         let tags = inputs[3]
-                    //             .split(',')
-                    //             .map(|t| t.trim().to_string())
-                    //             .filter(|t| !t.is_empty())
-                    //             .collect();
-                    //         app.all_snippets.push(Snippet {
-                    //             title: inputs[0].clone(),
-                    //             command: inputs[1].clone(),
-                    //             description: inputs[2].clone(),
-                    //             tags,
-                    //         });
-                    //         storage::save_snippets(&app.all_snippets)?;
-                    //         app.update_filter();
-                    //         app.mode = AppMode::Normal;
-                    //     }
-                    // }
                     KeyCode::Enter => {
                         if *step == 0 && inputs[0].trim().is_empty() {
                             app.status_message = Some("Title cannot be empty".into());
                         } else if *step == 1 && inputs[1].trim().is_empty() {
-                            app.status_message = Some("Command can't be empty".into());
+                            app.status_message = Some("Command cannot be empty".into());
                         } else if *step < 3 {
                             *step += 1;
                         } else {
-                            let tags = inputs[3]
-                                .split('.')
-                                .map(|t| t.trim().to_string())
-                                .filter(|t| !t.is_empty())
-                                .collect();
                             app.all_snippets.push(Snippet {
                                 title: inputs[0].trim().to_string(),
                                 command: inputs[1].trim().to_string(),
-                                description: inputs[2].clone(),
-                                tags,
+                                description: inputs[2].trim().to_string(),
+                                tags: parse_tags(&inputs[3]),
                             });
                             storage::save_snippets(&app.all_snippets)?;
                             app.update_filter();
