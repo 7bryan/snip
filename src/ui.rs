@@ -158,17 +158,21 @@ fn draw_snippet_list(frame: &mut Frame, app: &App, area: Rect) {
     let items: Vec<ListItem> = app
         .filtered_indices
         .iter()
-        .map(|&idx| {
+        .enumerate()
+        .map(|(row, &idx)| {
             let s = &app.all_snippets[idx];
             let tags = if s.tags.is_empty() {
                 String::new()
             } else {
                 format!(" [{}]", s.tags.join(", "))
             };
-            ListItem::new(Line::from(vec![
-                Span::raw(&s.title),
-                Span::styled(tags, Style::default().fg(Color::Cyan)),
-            ]))
+            let matched = app
+                .title_highlights
+                .get(row)
+                .map_or(&[][..], |v| v.as_slice());
+            let mut spans = highlighted_title(&s.title, matched);
+            spans.push(Span::styled(tags, Style::default().fg(Color::Cyan)));
+            ListItem::new(Line::from(spans))
         })
         .collect();
 
@@ -263,4 +267,53 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
             Constraint::Percentage((100 - percent_x) / 2),
         ])
         .split(popup_layout[1])[1]
+}
+
+fn highlighted_title(title: &str, positions: &[usize]) -> Vec<Span<'static>> {
+    let match_style = Style::default()
+        .fg(Color::Yellow)
+        .add_modifier(Modifier::BOLD | Modifier::UNDERLINED);
+
+    let make = |text: String, is_match: bool| -> Span<'static> {
+        if is_match {
+            Span::styled(text, match_style)
+        } else {
+            Span::raw(text)
+        }
+    };
+
+    let mut spans = Vec::new();
+    let mut run = String::new();
+    let mut run_is_match = false;
+
+    for (i, ch) in title.chars().enumerate() {
+        let is_match = positions.contains(&i);
+        if is_match != run_is_match && !run.is_empty() {
+            spans.push(make(std::mem::take(&mut run), run_is_match));
+        }
+        run_is_match = is_match;
+        run.push(ch);
+    }
+    if !run.is_empty() {
+        spans.push(make(run, run_is_match));
+    }
+    spans
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn highlighted_title_groups_runs() {
+        let spans = highlighted_title("Docker", &[0, 3]);
+        let text: Vec<&str> = spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, vec!["D", "oc", "k", "er"]);
+    }
+
+    #[test]
+    fn highlighted_title_without_matches_is_one_span() {
+        let spans = highlighted_title("Docker", &[]);
+        assert_eq!(spans.len(), 1);
+    }
 }
