@@ -45,6 +45,7 @@ pub fn parse_tags(input: &str) -> Vec<String> {
 pub struct App {
     pub all_snippets: Vec<Snippet>,
     pub filtered_indices: Vec<usize>,
+    pub title_highlights: Vec<Vec<usize>>,
     pub search_query: String,
     pub selected: usize,
     pub mode: AppMode,
@@ -55,9 +56,11 @@ pub struct App {
 impl App {
     pub fn new(snippets: Vec<Snippet>) -> Self {
         let filtered_indices = (0..snippets.len()).collect();
+        let title_highlights = vec![Vec::new(); snippets.len()];
         Self {
             all_snippets: snippets,
             filtered_indices,
+            title_highlights,
             search_query: String::new(),
             selected: 0,
             mode: AppMode::Normal,
@@ -83,6 +86,15 @@ impl App {
         scored.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
 
         self.filtered_indices = scored.into_iter().map(|(idx, _)| idx).collect();
+
+        self.title_highlights = self
+            .filtered_indices
+            .iter()
+            .map(|&idx| {
+                self.searcher
+                    .title_highlights(&pattern, &self.all_snippets[idx])
+            })
+            .collect();
 
         if self.filtered_indices.is_empty() {
             self.selected = 0;
@@ -373,5 +385,25 @@ mod tests {
     fn parse_tags_ignores_empty_entries() {
         assert_eq!(parse_tags("a,, b, "), vec!["a", "b"]);
         assert!(parse_tags("").is_empty());
+    }
+
+    #[test]
+    fn highlights_stay_parallel_to_results() {
+        let mut app = sample_app();
+        app.search_query = "dkr".into();
+        app.update_filter();
+        assert_eq!(app.title_highlights.len(), app.filtered_indices.len());
+        assert!(!app.title_highlights[0].is_empty());
+    }
+
+    #[test]
+    fn clearing_query_clears_highlights() {
+        let mut app = sample_app();
+        app.search_query = "docker".into();
+        app.update_filter();
+        app.search_query.clear();
+        app.update_filter();
+        assert_eq!(app.title_highlights.len(), 3);
+        assert!(app.title_highlights.iter().all(|h| h.is_empty()));
     }
 }
