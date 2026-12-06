@@ -23,7 +23,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .title(" snip — Search (title, command, or tag) "),
+                .title(" snip — Fuzzy search (title, tags, command) "),
         );
     frame.render_widget(search_bar, chunks[0]);
 
