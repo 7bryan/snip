@@ -1,14 +1,13 @@
-//! Fuzzy search over snippets, powered by nucleo-matcher.
-
-use nucleo_matcher::pattern::{AtomKind, CaseMatching, Normalization, Pattern};
+use nucleo_matcher::pattern::{Atom, AtomKind, CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
 use crate::model::Snippet;
 
-/// Owns the reusable matcher state. Create one and keep it for the whole session.
+const TITLE: usize = 0;
+
 pub struct Searcher {
     matcher: Matcher,
-    buf: Vec<char>, // scratch space for converting &str -> Utf32Str
+    buf: Vec<char>,
 }
 
 impl Searcher {
@@ -19,7 +18,7 @@ impl Searcher {
         }
     }
 
-    /// Turn the query into patterbn
+    /// Turn the query into pattern
     pub fn pattern(query: &str) -> Pattern {
         Pattern::new(
             query,
@@ -29,39 +28,60 @@ impl Searcher {
         )
     }
 
-    /// `None` = no match. `Some(score)` = match, higher is better.
-    ///
-    /// Every word of the query must match at least one field (title, tags or
-    /// command). Each word is matched against ONE field at a time, so letters
-    /// can't be scattered across fields. A word's score is its best weighted
-    /// field score: title hits count more than tag hits, which count more than
-    /// command hits.
     pub fn score(&mut self, pattern: &Pattern, snippet: &Snippet) -> Option<u32> {
         if pattern.atoms.is_empty() {
             return Some(0);
         }
 
         let tags = snippet.tags.join(" ");
-        let fields: [(&str, u32); 3] = [
-            (snippet.title.as_str(), 3),
-            (tags.as_str(), 2),
-            (snippet.command.as_str(), 1),
-        ];
+        let fields = fields_of(snippet, &tags);
 
         let mut total = 0;
         for atom in &pattern.atoms {
-            let mut best: Option<u32> = None;
-            for &(text, weight) in &fields {
-                let haystack = Utf32Str::new(text, &mut self.buf);
-                if let Some(s) = atom.score(haystack, &mut self.matcher) {
-                    let weighted = u32::from(s) * weight;
-                    best = Some(best.map_or(weighted, |b| b.max(weighted)));
-                }
-            }
-            total += best?; // a word that matches no field rejects the whole snippet
+            total += self.best_field(atom, &fields)?.1;
         }
         Some(total)
     }
+
+    pub fn title_highlights(&mut self, pattern: &Pattern, snippet: &Snippet) -> Vec<usize> {
+        let tags = snippet.tags.join(" ");
+        let fields = fields_of(snippet, &tags);
+        let mut positions: Vec<u32> = Vec::new();
+
+        for atom in &pattern.atoms {
+            if self.best_field(atom, &fields).map(|(field, _)| field) != Some(TITLE) {
+                continue;
+            }
+            let haystack = Utf32Str::new(&snippet.title, &mut self.buf);
+            atom.indices(haystack, &mut self.matcher, &mut positions);
+        }
+
+        positions.sort_unstable();
+        positions.dedup();
+        positions.into_iter().map(|p| p as usize).collect()
+    }
+
+    pub fn best_field(&mut self, atom: &Atom, fields: &[(&str, u32); 3]) -> Option<(usize, u32)> {
+        let mut best: Option<(usize, u32)> = None;
+        for (i, &(text, weight)) in fields.iter().enumerate() {
+            let haystack = Utf32Str::new(text, &mut self.buf);
+            if let Some(s) = atom.score(haystack, &mut self.matcher) {
+                let weighted = u32::from(s) * weight;
+                if best.is_none_or(|(_, b)| weighted > b) {
+                    best = Some((i, weighted));
+                }
+            }
+        }
+        best
+    }
+}
+
+fn fields_of<'a>(snippet: &'a Snippet, tags: &'a str) -> [(&'a str, u32); 3] {
+    [
+        (snippet.title.as_str(), 3),
+        (tags, 2),
+        (snippet.command.as_str(), 1),
+    ]
 }
 
 #[cfg(test)]
@@ -146,5 +166,27 @@ mod tests {
             &["windows", "network"],
         );
         assert_eq!(score("prune docker", &s), None);
+    }
+
+    #[test]
+    fn highlights_exact_word_in_title() {
+        let s = snippet("Docker prune", "echo hi", &[]);
+        let positions = Searcher::new().title_highlights(&Searcher::pattern("docker"), &s);
+        assert_eq!(positions, vec![0, 1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn highlights_empty_for_empty_query() {
+        let s = snippet("Docker prune", "echo hi", &[]);
+        let positions = Searcher::new().title_highlights(&Searcher::pattern(""), &s);
+        assert!(positions.is_empty());
+    }
+
+    #[test]
+    fn no_title_highlight_when_word_only_matches_a_tag() {
+        // "docker" is only in the tags, the title has no match in this test
+        let s = snippet("Prune everything", "echo hi", &["docker"]);
+        let positions = Searcher::new().title_highlights(&Searcher::pattern("docker"), &s);
+        assert!(positions.is_empty());
     }
 }
