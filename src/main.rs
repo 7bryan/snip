@@ -252,6 +252,7 @@ fn event_loop(
                 },
 
                 AppMode::Adding { step, inputs } => match key.code {
+                    KeyCode::Esc => app.mode = AppMode::Normal,
                     KeyCode::Char('c') if ctrl => app.mode = AppMode::Normal,
                     KeyCode::Backspace => {
                         inputs[*step].pop();
