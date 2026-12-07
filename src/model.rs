@@ -406,4 +406,32 @@ mod tests {
         assert_eq!(app.title_highlights.len(), 3);
         assert!(app.title_highlights.iter().all(|h| h.is_empty()));
     }
+
+    #[test]
+    fn exact_tag_match_ranks_above_scattered_match() {
+        // testing react snippet comes first but only matches "venv" as scattered letters
+        let mut app = App::new(vec![
+            make_snippet("Start react development server", "npm run dev", &["react"]),
+            make_snippet(
+                "Init Python virtual environment",
+                "python -m venv venv",
+                &["python", "venv"],
+            ),
+        ]);
+        app.search_query = "venv".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, vec![1, 0]);
+    }
+
+    #[test]
+    fn trailing_space_does_not_change_results() {
+        let mut app = sample_app();
+        app.search_query = "docker ".into();
+        app.update_filter();
+        let before = app.filtered_indices.clone();
+
+        app.search_query = "docker".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, before);
+    }
 }
