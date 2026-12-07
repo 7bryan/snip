@@ -1,3 +1,4 @@
+use crate::search::Searcher;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -33,41 +34,66 @@ pub enum AppMode {
     },
 }
 
+pub fn parse_tags(input: &str) -> Vec<String> {
+    input
+        .split(',')
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
 pub struct App {
     pub all_snippets: Vec<Snippet>,
     pub filtered_indices: Vec<usize>,
+    pub title_highlights: Vec<Vec<usize>>,
     pub search_query: String,
     pub selected: usize,
     pub mode: AppMode,
     pub status_message: Option<String>,
+    searcher: Searcher,
 }
 
 impl App {
     pub fn new(snippets: Vec<Snippet>) -> Self {
         let filtered_indices = (0..snippets.len()).collect();
+        let title_highlights = vec![Vec::new(); snippets.len()];
         Self {
             all_snippets: snippets,
             filtered_indices,
+            title_highlights,
             search_query: String::new(),
             selected: 0,
             mode: AppMode::Normal,
             status_message: None,
+            searcher: Searcher::new(),
         }
     }
 
     pub fn update_filter(&mut self) {
-        let q = self.search_query.to_lowercase();
-        self.filtered_indices = self
+        let pattern = Searcher::pattern(&self.search_query);
+
+        let mut scored: Vec<(usize, u32)> = self
             .all_snippets
             .iter()
             .enumerate()
-            .filter(|(_, s)| {
-                q.is_empty()
-                    || s.title.to_lowercase().contains(&q)
-                    || s.command.to_lowercase().contains(&q)
-                    || s.tags.iter().any(|t| t.to_lowercase().contains(&q))
+            .filter_map(|(idx, snippet)| {
+                self.searcher
+                    .score(&pattern, snippet)
+                    .map(|score| (idx, score))
             })
-            .map(|(idx, _)| idx)
+            .collect();
+
+        scored.sort_by_key(|&(_, score)| std::cmp::Reverse(score));
+
+        self.filtered_indices = scored.into_iter().map(|(idx, _)| idx).collect();
+
+        self.title_highlights = self
+            .filtered_indices
+            .iter()
+            .map(|&idx| {
+                self.searcher
+                    .title_highlights(&pattern, &self.all_snippets[idx])
+            })
             .collect();
 
         if self.filtered_indices.is_empty() {
@@ -75,6 +101,11 @@ impl App {
         } else if self.selected >= self.filtered_indices.len() {
             self.selected = self.filtered_indices.len() - 1;
         }
+    }
+
+    pub fn refresh_search(&mut self) {
+        self.update_filter();
+        self.selected = 0;
     }
 
     pub fn selected_snippet(&self) -> Option<&Snippet> {
@@ -302,5 +333,105 @@ mod tests {
         app.search_query = "docker".into();
         app.update_filter();
         assert_eq!(app.selected_snippet().unwrap().title, "Docker prune");
+    }
+
+    #[test]
+    fn fuzzy_abbreviation_finds_snippet() {
+        let mut app = sample_app();
+        app.search_query = "dkr".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices.first(), Some(&2)); // "Docker prune"
+    }
+
+    #[test]
+    fn result_are_sorted_best_first() {
+        let mut app = App::new(vec![
+            make_snippet("Misc", "docker cleanup", &[]),
+            make_snippet("Docker cleanup", "echo hi", &[]),
+        ]);
+        app.search_query = "docker".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, vec![1, 0]);
+    }
+
+    #[test]
+    fn clearing_query_restore_original_order() {
+        let mut app = sample_app();
+        app.search_query = "docker".into();
+        app.update_filter();
+        app.search_query.clear();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn refresh_search_jumps_to_best_match() {
+        let mut app = App::new(vec![
+            make_snippet("Docker ps", "docker ps", &[]),
+            make_snippet("Docker prune", "docker system prune", &[]),
+        ]);
+        app.selected = 1;
+        app.search_query = "docker".into();
+        app.refresh_search();
+        assert_eq!(app.selected, 0);
+    }
+
+    #[test]
+    fn parse_tags_on_commas_and_trims() {
+        assert_eq!(parse_tags("python, venv"), vec!["python", "venv"]);
+    }
+
+    #[test]
+    fn parse_tags_ignores_empty_entries() {
+        assert_eq!(parse_tags("a,, b, "), vec!["a", "b"]);
+        assert!(parse_tags("").is_empty());
+    }
+
+    #[test]
+    fn highlights_stay_parallel_to_results() {
+        let mut app = sample_app();
+        app.search_query = "dkr".into();
+        app.update_filter();
+        assert_eq!(app.title_highlights.len(), app.filtered_indices.len());
+        assert!(!app.title_highlights[0].is_empty());
+    }
+
+    #[test]
+    fn clearing_query_clears_highlights() {
+        let mut app = sample_app();
+        app.search_query = "docker".into();
+        app.update_filter();
+        app.search_query.clear();
+        app.update_filter();
+        assert_eq!(app.title_highlights.len(), 3);
+        assert!(app.title_highlights.iter().all(|h| h.is_empty()));
+    }
+
+    #[test]
+    fn exact_tag_match_ranks_above_scattered_match() {
+        // testing react snippet comes first but only matches "venv" as scattered letters
+        let mut app = App::new(vec![
+            make_snippet("Start react development server", "npm run dev", &["react"]),
+            make_snippet(
+                "Init Python virtual environment",
+                "python -m venv venv",
+                &["python", "venv"],
+            ),
+        ]);
+        app.search_query = "venv".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, vec![1, 0]);
+    }
+
+    #[test]
+    fn trailing_space_does_not_change_results() {
+        let mut app = sample_app();
+        app.search_query = "docker ".into();
+        app.update_filter();
+        let before = app.filtered_indices.clone();
+
+        app.search_query = "docker".into();
+        app.update_filter();
+        assert_eq!(app.filtered_indices, before);
     }
 }
