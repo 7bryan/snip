@@ -293,4 +293,12 @@ mod tests {
         let positions = Searcher::new().title_highlights(&Searcher::pattern("port"), &s);
         assert_eq!(positions, vec![21, 22, 23, 24]);
     }
+
+    #[test]
+    fn accented_titles_match_plain_queries() {
+        let s = snippet("Café déploiement", "echo hi", &[]);
+        assert!(score("cafe", &s).is_some());
+        let positions = Searcher::new().title_highlights(&Searcher::pattern("cafe"), &s);
+        assert!(!positions.is_empty());
+    }
 }
