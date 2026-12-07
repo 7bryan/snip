@@ -13,6 +13,7 @@
 ### Goals
 
 - **Speed:** Instantaneous startup (< 15ms) and real-time filtering across hundreds of snippets.
+- Re-ranking 1000 snippets takes about 10 ms per keystroke in a release build.
 - **Zero-Friction Storage:** Plain-text TOML storage located in Windows `%APPDATA%` so users can easily back up, sync via Git, or hand-edit their library.
 - **Safe Execution:** Cleanly restore the Windows Terminal / PowerShell buffer upon exit or panic.
 
@@ -42,7 +43,11 @@
 
 ### 3.2 Interactive TUI Mode (`ui.rs` & `model.rs`)
 
-- **FR-2.1 (Search Input):** Focus starts automatically in the top search bar. Typing filters snippets case-insensitively across `title`, `command`, and `tags`.
+- **FR-2.1 (Search Input):** Focus starts automatically in the top search bar. Typing fuzzy-filters snippets as follows:
+  - The query is split on whitespace. Every word must match, in any order.
+  - Each word matches within a single field (`title`, `tags`, or `command`) and is case-insensitive.
+  - Ranking: exact word matches first, then title over tags over command. With an empty query the original order is kept.
+  - Matched title characters are highlighted in the list.
 - **FR-2.2 (Split-Pane Layout):**
   - _Left Pane (45% width):_ Scrollable list of matching snippet titles with colored tag pills.
   - _Right Pane (55% width):_ Preview displaying the full command, description, and detected `{{variables}}`.
@@ -82,6 +87,7 @@
 src/
 ├── main.rs      # CLI argument parsing (clap), terminal lifecycle, main event loop
 ├── model.rs     # AppState, AppMode enum, Snippet struct, search & variable logic
+├── search.rs    # Fuzzy matching and ranking (nucleo-matcher), title highlight positions
 ├── storage.rs   # Windows %APPDATA% path resolution, TOML serialization/deserialization
 └── ui.rs        # Stateless Ratatui rendering functions (layout, panes, modals)
 ```
