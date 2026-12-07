@@ -8,11 +8,11 @@ A fast, keyboard-driven terminal snippet manager and command launcher built in R
 
 ## Features
 
-- **Live Search:** Filter snippets as you type by title, command text, or tag (case-insensitive).
+- **Fuzzy Search:** Filter snippets as you type by title, tag, or command. Abbreviations work (`dkr` finds "Docker Prune"), words can be in any order, and matched letters are underlined. Case-insensitive.
 - **Split-Pane TUI:** Snippet list on the left, full preview (command, description, required variables) on the right.
 - **Dynamic Placeholders:** Use `{{variable}}` syntax (e.g. `taskkill /PID {{pid}} /F`) and get prompted for each value before the command is copied or run.
 - **Clipboard & Direct Execution:** Press `Enter` to copy to the clipboard, or `Ctrl+X` to run the command in PowerShell.
-- **In-App Add & Delete:** Create and remove snippets without leaving the TUI.
+- **In-App Add & Delete:** Create and remove snippets without leaving the TUI (delete asks for confirmation).
 - **Human-Readable Storage:** Everything lives in one `snippets.toml` file. Edit it in any editor or sync it via Git.
 - **Zero-Config Setup:** The config folder and a set of starter snippets are created on first launch.
 
@@ -65,13 +65,26 @@ Run `snip` from any terminal to open the interactive TUI.
 
 | Key                              | Action                                                       |
 | -------------------------------- | ------------------------------------------------------------ |
-| _Type anything_                  | Filter snippets                                              |
+| _Type anything_                  | Fuzzy-search snippets                                        |
 | `↑` / `↓` or `Ctrl+P` / `Ctrl+N` | Move the selection (wraps around)                            |
 | `Enter`                          | Copy the selected command to the clipboard and exit          |
 | `Ctrl+X`                         | Run the selected command in PowerShell and exit              |
 | `Ctrl+A`                         | Open the "Add Snippet" form                                  |
-| `Ctrl+D`                         | Delete the selected snippet (asks `[y/n]` first)             |
+| `Ctrl+D`                         | Delete the selected snippet (asks `[y/N]` first)             |
 | `Esc` / `Ctrl+C`                 | Quit without doing anything (close the popup if one is open) |
+
+### Search
+
+Type to filter. Results are ranked best first, and an empty search box shows your original order.
+
+| You type                         | What happens                                                            |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `dkr`                            | Fuzzy: letters in order, gaps allowed. Finds "**D**oc**k**e**r** prune" |
+| `docker prune` or `prune docker` | Each word is matched separately, in any order                           |
+| `venv`                           | An exact word match ranks above a scattered fuzzy match                 |
+| `{{` or `--soft`                 | Special characters are matched literally                                |
+
+Each word must match inside a single field (title, tags, or command). Exact word matches rank highest, then title matches count more than tag matches, which count more than command matches. Matched letters in the title are underlined. Matching is powered by [nucleo-matcher](https://crates.io/crates/nucleo-matcher), the matcher used by the Helix editor.
 
 ### Placeholders
 
@@ -139,6 +152,7 @@ cargo clippy --all-targets -- -D warnings  # lint and treat warnings as errors
 src/
 ├── main.rs      # CLI parsing (clap), terminal lifecycle, event loop
 ├── model.rs     # Snippet struct, AppMode, search and variable logic
+├── search.rs    # Fuzzy matching and ranking (nucleo-matcher), title highlights
 ├── storage.rs   # Config path resolution, TOML load/save, starter snippets
 └── ui.rs        # Stateless Ratatui rendering (layout, panes, modals)
 ```
@@ -148,16 +162,15 @@ src/
 ## Known Limitations
 
 - Command execution is hardcoded to PowerShell, so `Ctrl+X` is Windows-focused for now.
-- Search is case-insensitive substring matching, not true fuzzy matching.
+- Fuzzy matching can return loosely related results at the bottom of the list (the same trade-off as fzf). Exact matches always rank first.
 - `snip edit` does not support an `EDITOR` value that includes arguments (e.g. `code --wait`).
 
 ## Roadmap
 
 - [x] `[y/N]` confirmation before deleting a snippet
-- [ ] `snip add` interactive CLI command
 - [x] Panic hook to always restore the terminal
 - [x] Input validation (no empty titles, commands, or variable values)
-- [ ] True fuzzy search
+- [x] Fuzzy search with highlighting
 - [ ] Cross-platform command execution
 
 ## License
