@@ -4,7 +4,7 @@
 
 A fast, keyboard-driven terminal snippet manager and command launcher built in Rust. Save your most-used `git`, `docker`, `ffmpeg`, and PowerShell commands in a plain TOML file, search them live as you type, fill in `{{placeholders}}`, and copy or run them straight away.
 
-**Demo (30 s):** fuzzy search, `{{placeholders}}`, copy or run.
+**Demo:** fuzzy search, `{{placeholders}}`, copy or run.
 
 https://github.com/user-attachments/assets/cf125c91-6257-4beb-a286-bd18802050af
 
