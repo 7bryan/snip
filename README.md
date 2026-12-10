@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/7bryan/snip/actions/workflows/ci.yml/badge.svg)](https://github.com/7bryan/snip/actions/workflows/ci.yml)
 
+**Demo (30 s):** fuzzy search, `{{placeholders}}`, copy or run.
+
+https://github.com/user-attachments/assets/cf125c91-6257-4beb-a286-bd18802050af
+
 A fast, keyboard-driven terminal snippet manager and command launcher built in Rust. Save your most-used `git`, `docker`, `ffmpeg`, and PowerShell commands in a plain TOML file, search them live as you type, fill in `{{placeholders}}`, and copy or run them straight away.
 
 ---
@@ -26,6 +30,16 @@ A fast, keyboard-driven terminal snippet manager and command launcher built in R
 ---
 
 ## Installation
+
+### Option 1: Prebuilt binary (Windows, no Rust needed)
+
+1. Download `snip-v0.2.0-windows-x64.zip` from the [latest release](https://github.com/7bryan/snip/releases/latest).
+2. Unzip it and put `snip.exe` in a folder that is on your `PATH`.
+3. Run `snip` from any terminal.
+
+> Windows SmartScreen may warn about an unrecognized app, because the binary isn't code-signed. Choose **More info → Run anyway**, or build from source below.
+
+### Option 2: Build from source
 
 Clone the repository and install the binary into your Cargo bin folder (`%USERPROFILE%\.cargo\bin`, which rustup adds to your `PATH`):
 
