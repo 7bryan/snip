@@ -1,6 +1,10 @@
 # `snip`
 
 [![CI](https://github.com/7bryan/snip/actions/workflows/ci.yml/badge.svg)](https://github.com/7bryan/snip/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/7bryan/snip)](https://github.com/7bryan/snip/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/7bryan/snip)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
+[![Downloads](https://img.shields.io/github/downloads/7bryan/snip/total)](https://github.com/7bryan/snip/releases)
 
 A fast, keyboard-driven terminal snippet manager and command launcher built in Rust. Save your most-used `git`, `docker`, `ffmpeg`, and PowerShell commands in a plain TOML file, search them live as you type, fill in `{{placeholders}}`, and copy or run them straight away.
 
